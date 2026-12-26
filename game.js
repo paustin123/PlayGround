@@ -330,6 +330,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// Input reset handlers are attached after touch variables are initialized below.
 renderer.domElement.addEventListener('click', () => {
   if (started && !hiding && matchMedia('(pointer:fine)').matches && !document.pointerLockElement) renderer.domElement.requestPointerLock?.();
 });
@@ -347,15 +348,35 @@ function joyMove(e) {
   joy.x = x * scale / 38; joy.y = y * scale / 38;
   stick.style.transform = `translate(${joy.x * 32}px,${joy.y * 32}px)`;
 }
+let joyPointer = null;
+joystick.addEventListener('pointerdown', e => {
+  e.preventDefault(); joyPointer = e.pointerId; joystick.setPointerCapture(e.pointerId); joyMove(e);
+});
+joystick.addEventListener('pointermove', e => {
+  if (e.pointerId === joyPointer) { e.preventDefault(); joyMove(e); }
+});
+function releaseJoystick(e) {
+  if (e.pointerId !== joyPointer) return;
+  joyPointer = null; joy.x = joy.y = 0; stick.style.transform = '';
+}
+joystick.addEventListener('pointerup', releaseJoystick);
+joystick.addEventListener('pointercancel', releaseJoystick);
+// Keep legacy touch events as a fallback for embedded previews with partial Pointer Events support.
 joystick.addEventListener('touchstart', e => { e.preventDefault(); joyMove(e); }, { passive: false });
 joystick.addEventListener('touchmove', e => { e.preventDefault(); joyMove(e); }, { passive: false });
 joystick.addEventListener('touchend', () => { joy.x = joy.y = 0; stick.style.transform = ''; });
-$('#actionBtn').addEventListener('touchstart', e => { e.preventDefault(); interact(); }, { passive: false });
-$('#flashBtn').addEventListener('touchstart', e => { e.preventDefault(); flash = !flash; }, { passive: false });
+$('#actionBtn').addEventListener('pointerdown', e => { e.preventDefault(); interact(); });
+$('#flashBtn').addEventListener('pointerdown', e => { e.preventDefault(); flash = !flash; });
 let touchRun = false;
-$('#runBtn').addEventListener('touchstart', e => { e.preventDefault(); touchRun = true; }, { passive: false });
-$('#runBtn').addEventListener('touchend', () => { touchRun = false; });
+const runBtn = $('#runBtn');
+runBtn.addEventListener('pointerdown', e => { e.preventDefault(); touchRun = true; runBtn.setPointerCapture(e.pointerId); });
+runBtn.addEventListener('pointerup', () => { touchRun = false; });
+runBtn.addEventListener('pointercancel', () => { touchRun = false; });
 let tx = null, ty = null;
+addEventListener('blur', () => { keys = {}; touchRun = false; joy.x = joy.y = 0; stick.style.transform = ''; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { keys = {}; touchRun = false; joy.x = joy.y = 0; stick.style.transform = ''; }
+});
 renderer.domElement.addEventListener('touchstart', e => { if (e.touches.length === 1) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; } }, { passive: true });
 renderer.domElement.addEventListener('touchmove', e => {
   if (tx !== null && e.touches.length === 1) {
@@ -373,12 +394,13 @@ function animate(now) {
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const move = new THREE.Vector3();
-    if (!hiding) {
+      if (!hiding) {
       if (keys.KeyW || keys.ArrowUp) move.add(forward);
       if (keys.KeyS || keys.ArrowDown) move.sub(forward);
       if (keys.KeyA || keys.ArrowLeft) move.sub(right);
       if (keys.KeyD || keys.ArrowRight) move.add(right);
-      move.x += joy.x; move.z -= joy.y;
+      // joy.y is positive when the stick is pushed down, so it maps to backward movement.
+      move.addScaledVector(right, joy.x).addScaledVector(forward, -joy.y);
     }
     let running = (keys.ShiftLeft || keys.ShiftRight || touchRun) && !hiding;
     if (move.lengthSq() > .001) {
