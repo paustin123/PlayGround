@@ -347,9 +347,19 @@ function joyMove(e) {
   joy.x = x * scale / 38; joy.y = y * scale / 38;
   stick.style.transform = `translate(${joy.x * 32}px,${joy.y * 32}px)`;
 }
-joystick.addEventListener('touchstart', e => { e.preventDefault(); joyMove(e); }, { passive: false });
-joystick.addEventListener('touchmove', e => { e.preventDefault(); joyMove(e); }, { passive: false });
-joystick.addEventListener('touchend', () => { joy.x = joy.y = 0; stick.style.transform = ''; });
+let joyPointer = null;
+joystick.addEventListener('pointerdown', e => {
+  e.preventDefault(); joyPointer = e.pointerId; joystick.setPointerCapture(e.pointerId); joyMove(e);
+});
+joystick.addEventListener('pointermove', e => {
+  if (e.pointerId === joyPointer) { e.preventDefault(); joyMove(e); }
+});
+function releaseJoystick(e) {
+  if (e.pointerId !== joyPointer) return;
+  joyPointer = null; joy.x = joy.y = 0; stick.style.transform = '';
+}
+joystick.addEventListener('pointerup', releaseJoystick);
+joystick.addEventListener('pointercancel', releaseJoystick);
 $('#actionBtn').addEventListener('touchstart', e => { e.preventDefault(); interact(); }, { passive: false });
 $('#flashBtn').addEventListener('touchstart', e => { e.preventDefault(); flash = !flash; }, { passive: false });
 let touchRun = false;
@@ -378,7 +388,7 @@ function animate(now) {
       if (keys.KeyS || keys.ArrowDown) move.sub(forward);
       if (keys.KeyA || keys.ArrowLeft) move.sub(right);
       if (keys.KeyD || keys.ArrowRight) move.add(right);
-      move.x += joy.x; move.z -= joy.y;
+      move.addScaledVector(right, joy.x).addScaledVector(forward, -joy.y);
     }
     let running = (keys.ShiftLeft || keys.ShiftRight || touchRun) && !hiding;
     if (move.lengthSq() > .001) {
