@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>HUSH: The House Knows</title><link rel="stylesheet" href="style.css"></head><body>
+<div id="game"></div>
+<div id="vignette"></div><div id="grain"></div>
+<div id="hud">
+ <div id="topbar"><div id="objective"><b>OBJECTIVE</b><span id="objtext">Restore the 3 breakers</span></div><div id="status"><div id="pulse"></div><span id="dangerText">THE HOUSE IS QUIET</span></div></div>
+ <div id="crosshair"></div><div id="prompt"></div>
+ <div id="sound"><span>NOISE</span><div id="noiseTrack"><i id="noiseFill"></i></div></div>
+ <div id="battery"><span>FLASHLIGHT</span><div id="batteryTrack"><i id="batteryFill"></i></div></div>
+</div>
+<div id="start" class="overlay"><div class="panel"><p class="eyebrow">NIGHT 01 · THE BLACKWOOD HOUSE</p><h1>HUSH</h1><h2>THE HOUSE KNOWS</h2><p class="lead">Three breakers. One creature that learns from your noise.<br>Stay low. Turn off the lights. Don't let it hear you.</p><button id="startBtn">ENTER THE HOUSE</button><p class="controls">WASD / ARROWS move · SHIFT run · E interact · F flashlight<br>Touch: joystick + action buttons</p></div></div>
+<div id="end" class="overlay hidden"><div class="panel"><p class="eyebrow" id="endEyebrow">NIGHT SURVIVED</p><h1 id="endTitle">YOU ESCAPED</h1><p class="lead" id="endText"></p><button id="restartBtn">TRY AGAIN</button></div></div>
+<div id="touch"><div id="joystick"><i id="stick"></i></div><button id="runBtn">RUN</button><button id="flashBtn">LIGHT</button><button id="actionBtn">USE</button></div>
+<script type="module" src="game.js"></script>
+</body></html>
