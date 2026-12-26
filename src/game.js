@@ -48,7 +48,7 @@ const monster=new THREE.Group();const torso=box(0,0,0,.9,2.2,.7,materials.skin);
 const head=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),materials.skin);head.position.y=2.65;head.scale.set(.9,1.15,.85);monster.add(head);
 const eyeMat=new THREE.MeshBasicMaterial({color:0xdde5d8});for(let x of [-.15,.15]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);eye.position.set(x,2.72,.43);monster.add(eye)}
 for(let x of [-.65,.65]){let arm=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,2.4,8),materials.skin);arm.position.set(x,1.25,.05);arm.rotation.z=x>0?-0.12:0.12;monster.add(arm)}
-monster.position.set(0,0,-9);
+monster.position.set(8,0,-10);
 
 let keys={},started=false,dead=false,won=false,hiding=false,hiddenSpot=null,flash=true,battery=100,noise=0,breakersOn=0,monsterState='search',last=performance.now(),yaw=0,pitch=0;
 const pos=new THREE.Vector3(0,1.7,9);camera.position.copy(pos); 
