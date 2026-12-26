@@ -49,8 +49,9 @@ const head=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),materials.skin);he
 const eyeMat=new THREE.MeshBasicMaterial({color:0xdde5d8});for(let x of [-.15,.15]){let eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);eye.position.set(x,2.72,.43);monster.add(eye)}
 for(let x of [-.65,.65]){let arm=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,2.4,8),materials.skin);arm.position.set(x,1.25,.05);arm.rotation.z=x>0?-0.12:0.12;monster.add(arm)}
 monster.position.set(8,0,-10);
+monster.visible=false;
 
-let keys={},started=false,dead=false,won=false,hiding=false,hiddenSpot=null,flash=true,battery=100,noise=0,breakersOn=0,monsterState='search',last=performance.now(),yaw=0,pitch=0;
+let keys={},started=false,dead=false,won=false,hiding=false,hiddenSpot=null,flash=true,battery=100,noise=0,breakersOn=0,monsterState='search',last=performance.now(),yaw=0,pitch=0,monsterSpawnAt=0,monsterSpawned=false;
 const pos=new THREE.Vector3(0,1.7,9);camera.position.copy(pos); 
 const flashLight=new THREE.SpotLight(0xe6efe2,5.2,21,.46,.58,1.35);flashLight.castShadow=true;flashLight.shadow.mapSize.set(innerWidth<900?512:1024,innerWidth<900?512:1024);flashLight.shadow.bias=-0.00018;flashLight.shadow.normalBias=.018;flashLight.position.copy(pos);scene.add(flashLight);scene.add(flashLight.target);
 function addLight(x,z,power=1){let l=new THREE.PointLight(0xb7c6b1,power*1.2,9,2);l.position.set(x,2.2,z);l.castShadow=false;scene.add(l);return l}
@@ -65,7 +66,7 @@ let br=breakers.find(b=>b.pos.distanceTo(center)<1.8);if(br&&!br.on){br.on=true;
 if(breakersOn===3&&camera.position.distanceTo(exitPos)<2.2)finish(true)}
 function updateObjective(){document.querySelector('#objtext').textContent=breakersOn===3?'Reach the front door':'Restore the breakers · '+breakersOn+'/3'}
 function finish(win){won=win;dead=!win;started=false;end.classList.remove('hidden');document.querySelector('#endEyebrow').textContent=win?'NIGHT SURVIVED':'YOU WERE FOUND';document.querySelector('#endTitle').textContent=win?'YOU ESCAPED':'HUSH';document.querySelector('#endText').textContent=win?'The front door unlocks behind you. You leave the house—but something heard you call out.':'The house keeps what it catches.'}
-document.querySelector('#startBtn').onclick=()=>{start.classList.add('hidden');started=true;renderer.domElement.requestPointerLock?.()};document.querySelector('#restartBtn').onclick=()=>location.reload();
+document.querySelector('#startBtn').onclick=()=>{start.classList.add('hidden');started=true;monsterSpawnAt=performance.now()+5000;renderer.domElement.requestPointerLock?.()};document.querySelector('#restartBtn').onclick=()=>location.reload();
 // touch
 let joy={x:0,y:0},joyActive=false;const joystick=document.querySelector('#joystick'),stick=document.querySelector('#stick');function joyMove(e){let r=joystick.getBoundingRect(),t=e.touches?.[0]||e;let x=t.clientX-(r.left+r.width/2),y=t.clientY-(r.top+r.height/2);let len=Math.hypot(x,y),m=Math.min(len,38);joy.x=x/(len||1)*m/38;joy.y=y/(len||1)*m/38;stick.style.transform=`translate(${joy.x*32}px,${joy.y*32}px)`}joystick.addEventListener('touchstart',e=>{joyActive=true;joyMove(e)});joystick.addEventListener('touchmove',joyMove);joystick.addEventListener('touchend',()=>{joyActive=false;joy.x=joy.y=0;stick.style.transform=''});
 document.querySelector('#actionBtn').addEventListener('touchstart',e=>{e.preventDefault();interact()});document.querySelector('#flashBtn').addEventListener('touchstart',e=>{e.preventDefault();flash=!flash});let touchRun=false;document.querySelector('#runBtn').addEventListener('touchstart',()=>touchRun=true);document.querySelector('#runBtn').addEventListener('touchend',()=>touchRun=false);
@@ -76,13 +77,18 @@ function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/
  if(move.length()>0){move.normalize();let running=(keys.ShiftLeft||keys.ShiftRight||touchRun)&&!hiding;let speed=running?4.2:2.35;if(hiding)speed=0;let proposed=camera.position.clone().addScaledVector(move,speed*dt);proposed.x=Math.max(-11,Math.min(11,proposed.x));proposed.z=Math.max(-11,Math.min(11,proposed.z));camera.position.x=proposed.x;camera.position.z=proposed.z;noise+=((running?38:12)*dt);camera.position.y=1.7+(running?Math.sin(now*.012)*.035:0)}else noise-=28*dt;noise=Math.max(0,Math.min(100,noise));document.querySelector('#noiseFill').style.width=noise+'%';
  if(flash&&battery>0){battery-=1.25*dt}else if(battery<100&&!flash)battery+=.45*dt;battery=Math.max(0,Math.min(100,battery));document.querySelector('#batteryFill').style.width=battery+'%';
  flashLight.visible=flash&&battery>0;flashLight.position.copy(camera.position);flashLight.target.position.copy(camera.position).add(new THREE.Vector3(0,0,-1).applyEuler(camera.rotation));flashLight.intensity=flash&&battery>0?3.8*(.75+.25*Math.random()/5):0;
- // monster AI: patrol if quiet, hunt noise, lose line if hiding
- let toPlayer=camera.position.clone().sub(monster.position);toPlayer.y=0;let dist=toPlayer.length();let alert=hiding?0:noise>22?1:0;if(breakersOn===3)alert=1;
- let monsterSpeed=(dist<7?2.2:1.15)+(breakersOn*0.12);if(!hiding&&dist<15&&(!breakersOn||dist<9))monsterSpeed+=.35;
- if(!hiding){if((noise>28||dist<7)&&monsterState!=='caught')monsterState='hunt';else if(dist>18)monsterState='search'}
- if(monsterState==='hunt') {toPlayer.normalize();monster.position.addScaledVector(toPlayer,monsterSpeed*dt);monster.lookAt(camera.position.x,1,camera.position.z)}
- else {let angle=now*.00008;monster.position.x=Math.sin(angle*1.7)*8;monster.position.z=Math.cos(angle*1.2)*7}
- if(dist<1.55&&!hiding)finish(false);if(breakersOn===3&&camera.position.distanceTo(exitPos)<2.2)finish(true);
+ // monster AI: stay dormant for five seconds after entering
+ let toPlayer=camera.position.clone().sub(monster.position);toPlayer.y=0;let dist=toPlayer.length();
+ if(!monsterSpawned&&now>=monsterSpawnAt){monsterSpawned=true;monster.visible=true;monster.position.set(8,0,-10);}
+ if(monsterSpawned){
+  let alert=hiding?0:noise>22?1:0;if(breakersOn===3)alert=1;
+  let monsterSpeed=(dist<7?2.2:1.15)+(breakersOn*0.12);if(!hiding&&dist<15&&(!breakersOn||dist<9))monsterSpeed+=.35;
+  if(!hiding){if((noise>28||dist<7)&&monsterState!=='caught')monsterState='hunt';else if(dist>18)monsterState='search'}
+  if(monsterState==='hunt') {toPlayer.normalize();monster.position.addScaledVector(toPlayer,monsterSpeed*dt);monster.lookAt(camera.position.x,1,camera.position.z)}
+  else {let angle=now*.00008;monster.position.x=Math.sin(angle*1.7)*8;monster.position.z=Math.cos(angle*1.2)*7}
+  if(dist<1.55&&!hiding)finish(false);
+ }
+ if(breakersOn===3&&camera.position.distanceTo(exitPos)<2.2)finish(true);
  let danger=dist<6?'CREATURE NEAR':dist<12?'HIDDEN SIGNAL':'THE HOUSE IS QUIET';document.querySelector('#dangerText').textContent=danger;document.querySelector('#pulse').style.background=dist<6?'#d04b45':'#728078';document.querySelector('#pulse').style.boxShadow=dist<6?'0 0 14px #d04b45':'0 0 12px #728078';
  // hide sight and prompt
  let center=camera.position.clone();let prompt=document.querySelector('#prompt');prompt.classList.remove('show');if(hiding){prompt.textContent='E — LEAVE HIDING';prompt.classList.add('show')}else{let nearest=hideables.find(h=>h.pos.distanceTo(camera.position)<2.1);let br=breakers.find(b=>b.pos.distanceTo(camera.position)<2.1);if(nearest){prompt.textContent='E — HIDE';prompt.classList.add('show')}else if(br&&!br.on){prompt.textContent='E — RESET BREAKER';prompt.classList.add('show')}else if(breakersOn===3&&camera.position.distanceTo(exitPos)<2.2){prompt.textContent='E — UNLOCK EXIT';prompt.classList.add('show')}}
